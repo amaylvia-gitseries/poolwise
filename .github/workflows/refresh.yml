@@ -1,0 +1,26 @@
+name: Refresh pool data
+on:
+  schedule:
+    - cron: "15 3 * * *"      # every day, 03:15 UTC
+  workflow_dispatch: {}        # or press "Run workflow" by hand
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Build pools.json from the CoinGecko API
+        env:
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+        run: python build_pools.py
+      - name: Commit if changed
+        run: |
+          git config user.name "poolwise-bot"
+          git config user.email "poolwise-bot@users.noreply.github.com"
+          git add docs/data/pools.json
+          git diff --staged --quiet || (git commit -m "Refresh pool data" && git push)
