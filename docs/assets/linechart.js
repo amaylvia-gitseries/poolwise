@@ -54,7 +54,7 @@
       o.series.forEach(function (s) {
         var g = svg("g", { "class": "s" + s.slot }, root);
         svg("path", { "class": "line", d: s.values.map(function (v, i) { return (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); }).join("") }, g);
-        if (n <= 40) s.values.forEach(function (v, i) { svg("circle", { "class": "dot", "data-i": i, cx: X(i), cy: Y(v), r: 3.5 }, g); });
+        if (n <= 16) s.values.forEach(function (v, i) { svg("circle", { "class": "dot", "data-i": i, cx: X(i), cy: Y(v), r: 3.5 }, g); });
         else svg("circle", { "class": "dot", "data-i": last, cx: X(last), cy: Y(s.values[last]), r: 4 }, g);
       });
       if (!compact) {

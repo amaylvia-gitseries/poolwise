@@ -5,30 +5,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How Poolwise works</title>
 <meta name="description" content="How Poolwise estimates fees and the cost of price moves for Solana liquidity pools, using CoinGecko API data.">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0918">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="preload" href="assets/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="site-header band">
+<header class="site-header">
   <div class="wrap bar">
-    <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M5 17c4-4 7 4 11 0s7 4 11 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>Poolwise</a>
+    <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#7c4dff"/><circle cx="12.5" cy="16" r="6.3" fill="none" stroke="#fff" stroke-width="2.2"/><circle cx="19.5" cy="16" r="6.3" fill="none" stroke="#fff" stroke-width="2.2" opacity=".7"/></svg>Poolwise</a>
+    <span class="net"><i></i>Solana</span>
     <nav aria-label="Main">
       <a href="./">Planner</a>
       <a href="how.html" aria-current="page">How it works</a>
-      <a href="https://github.com/amaylvia-gitseries/poolwise" rel="noopener">GitHub</a>
+      <a class="ext" href="https://github.com/amaylvia-gitseries/poolwise" rel="noopener">GitHub</a>
     </nav>
   </div>
 </header>
 
 <main id="main">
-<div class="band"><div class="wrap top">
+<div class="wrap">
+<div class="page-head">
   <h1>How it works</h1>
   <p class="lede">Poolwise replays the past. It takes a pool&rsquo;s real daily prices and trading volume and works out what your money would have done.</p>
-</div></div>
-<section class="section"><div class="wrap prose">
+</div>
+<div class="prose">
 <h2>The question it answers</h2>
 <p>When you put money into a Solana liquidity pool, you earn a small fee on every trade. But the pool also rebalances your tokens as prices move, and that can leave you with less than if you had just kept the tokens. Poolwise puts the two side by side so you can see which one won, for a pool and period you choose.</p>
 
@@ -57,7 +60,7 @@
 <ul>
 <li><strong>It is an estimate.</strong> It uses daily data, not every trade.</li>
 <li><strong>Pool size is held at today&rsquo;s level.</strong> If a pool was much smaller or larger earlier, real fees would have been higher or lower.</li>
-<li><strong>Most Solana pools let people pick a price range</strong> (concentrated liquidity, as on Orca, Raydium CLMM and Meteora). Those can earn far more fees, or lose far more, than this model shows. Poolwise warns you on every pool except plain ones, and treats the ranking as a rough guide.</li>
+<li><strong>Most Solana pools let people pick a price range</strong> (concentrated liquidity, as on Orca, Raydium CLMM and Meteora). Their fees are shared among money placed near the current price, so a position spread across all prices usually earns less than Poolwise shows. Read the fees on those pools as a best case. Poolwise warns you on every pool except plain ones.</li>
 <li><strong>Past results do not predict the future.</strong> A pool that paid last month may not next month.</li>
 <li><strong>Costs are left out</strong>: network fees, and anything you would pay to get in and out.</li>
 </ul>
@@ -77,7 +80,8 @@
 
 <h2>Data and source</h2>
 <p>Data by <a href="https://www.coingecko.com/en/api" rel="noopener">CoinGecko API</a>. The code is open: <a href="https://github.com/amaylvia-gitseries/poolwise" rel="noopener">https://github.com/amaylvia-gitseries/poolwise</a>.</p>
-</div></section>
+</div>
+</div>
 </main>
 
 <footer class="site-footer">

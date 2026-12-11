@@ -66,7 +66,7 @@ The tests in `tests/lpmath.test.js` check these against known values (for exampl
 
 - It is an **estimate from daily data**, not a record of every trade.
 - Fees assume the pool held **about today's size** throughout. A pool that was smaller or larger earlier would have paid more or less.
-- Most of the busiest Solana pools let people choose a price range (concentrated liquidity: Orca Whirlpools, Raydium CLMM, Meteora). They can earn far more or lose far more than this full-range model. Poolwise warns on every pool except plain ones (Raydium standard, PumpSwap).
+- Most of the busiest Solana pools let people choose a price range (concentrated liquidity: Orca Whirlpools, Raydium CLMM, Meteora). Their fees are shared among money placed near the current price, so a position spread across all prices usually earns **less** than this model shows: read the fee numbers there as a best case. Poolwise warns on every pool except plain ones (Raydium standard, PumpSwap).
 - CoinGecko does not publish a fee for most Solana pools. For those, Poolwise shows the **fee needed to match holding** (worked out from the data, no assumptions) and lets you type the real fee in. The ranking uses fee needed, so it covers every pool.
 - Network fees and the cost of getting in and out are not included.
 - Past results do not predict future results. This is not financial advice.

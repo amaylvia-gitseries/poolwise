@@ -4,6 +4,7 @@
   var P = window.LPMath, LC = window.LineChart;
   /* Plain constant-product pools. Everything else (price-range pools and other designs) gets a warning. */
   var SIMPLE = /^(raydium|raydium-cp|pumpswap)$/i;
+  var TIERS = [0.0001, 0.0005, 0.0025, 0.01];   // common pool fee levels, as fractions
   var state = { pools: [], idx: 0, amount: 1000, days: 30, want: 30, feeOverride: null, chart: null, query: "" };
 
   function $(s, c) { return (c || document).querySelector(s); }
@@ -12,8 +13,14 @@
     var a = Math.abs(v), dec = forceCents || a < 100 ? 2 : 0;
     return "$" + a.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
   }
-  function signed(v) { var r = Math.round(Math.abs(v) * 100) / 100; return (v < 0 && r > 0 ? "−" : "+") + money(v); }
-  function pct(frac) { return Number((frac * 100).toPrecision(2)) + "%"; }
+  function signed(v) { var r = Math.round(Math.abs(v) * 100) / 100; if (r === 0) return "$0.00"; return (v < 0 ? "\u2212" : "+") + money(v); }
+  function pct(frac) {
+    var v = frac * 100;
+    if (!(v > 0)) return "0%";
+    if (v < 0.001) return "<0.001%";
+    var t = v.toFixed(v >= 10 ? 0 : v >= 1 ? 1 : v >= 0.1 ? 2 : 3);
+    return (t.indexOf(".") >= 0 ? t.replace(/\.?0+$/, "") : t) + "%";
+  }
   function compact(v) { return v >= 1e9 ? "$" + (v / 1e9).toFixed(1) + "B" : v >= 1e6 ? "$" + (v / 1e6).toFixed(1) + "M" : v >= 1e3 ? "$" + Math.round(v / 1e3) + "K" : "$" + Math.round(v); }
   function dexName(id) { id = String(id || "unknown").replace(/-/g, " "); return id.charAt(0).toUpperCase() + id.slice(1); }
   function label(p) { return p.name + " · " + dexName(p.dex) + " · " + compact(p.tvl) + " liquidity"; }
@@ -51,8 +58,8 @@
     var notes = $("#notes"); notes.innerHTML = "";
     function note(text, warn) { var n = el("p", "note" + (warn ? " warn" : "")); n.innerHTML = INFO; n.appendChild(el("span", null, text)); notes.appendChild(n); }
 
-    if (!state.days) { $("#result-body").hidden = true; $("#too-short").hidden = false; renderRanking(); return; }
-    $("#result-body").hidden = false; $("#too-short").hidden = true;
+    if (!state.days) { $("#result-body").hidden = true; $("#chart-card").hidden = true; $("#too-short").hidden = false; renderRanking(); return; }
+    $("#result-body").hidden = false; $("#chart-card").hidden = false; $("#too-short").hidden = true;
 
     var r = sim(p, state.days), D = state.amount, fee = feeFor(p), hasFee = fee != null, d = state.days;
     var big = $("#rs-big"), name = p.name;
@@ -65,13 +72,15 @@
       $("#f-fees-l").textContent = "Fees you would have earned";
       $("#f-lp-l").textContent = "Your position would be worth";
       $("#f-fees").textContent = signed(r.fees); $("#f-fees").className = "gain-text";
-      $("#f-apr-text").textContent = "This pool charges " + pct(fee) + " per trade. To exactly match holding it would have needed " + pct(r.breakEvenFee) + ". Fees alone work out to about " + Math.round(r.feeApr * 100) + "% a year at this pace.";
+      var txt = (p.fee != null ? "This pool charges " + pct(fee) + " per trade. To" : "At a " + pct(fee) + " fee, to") + " exactly match holding it would have needed " + pct(r.breakEvenFee) + ".";
+      if (SIMPLE.test(p.dex)) txt += " Fees alone work out to about " + Math.round(r.feeApr * 100) + "% a year at this pace.";
+      $("#f-apr-text").textContent = txt;
     } else {
       $("#rs-kicker").textContent = "What price moves would have cost you, last " + d + " days";
       big.textContent = signed(r.priceEffect); big.className = "big " + (r.priceEffect < -0.005 ? "loss" : "gain");
       $("#rs-text").textContent = "Putting " + money(D) + " into " + name + " " + d + " days ago, price moves alone would have left you " + money(Math.abs(r.priceEffect)) +
-        " behind just holding. Trading fees would have offset some of that. This pool’s fee is not published, so enter it above to see the full result.";
-      $("#f-fees-l").textContent = "Fees (enter the fee above)";
+        " behind just holding. Trading fees would have offset some of that. This pool’s fee is not published: pick a fee level below, or type the real one in the Pool fee box, to see the full result.";
+      $("#f-fees-l").textContent = "Fees (pick a fee below)";
       $("#f-lp-l").textContent = "Your position would be worth, before fees";
       $("#f-fees").textContent = "?"; $("#f-fees").className = "";
       $("#f-apr-text").textContent = "For fees to just match holding, this pool would have needed a fee of at least " + pct(r.breakEvenFee) + " on every trade.";
@@ -91,8 +100,21 @@
     });
 
     if (!hasFee) note("Fees are left out until you enter this pool’s fee.", true);
-    if (!SIMPLE.test(p.dex)) note("Most Solana pools let people choose a price range, and this one may work that way. The numbers here assume your money is spread across all prices, so real results can differ a lot.", true);
+    if (!SIMPLE.test(p.dex)) note("Most Solana pools let people choose a price range, and this one may work that way. These numbers assume your money is spread across all prices, which usually earns less in such pools, so read the fees as a best case.", true);
     note("This is an estimate from daily data. Fees assume the pool held about " + compact(p.tvl) + ", as it does today. Past results do not predict future ones.");
+    var scen = $("#fee-scen"); scen.hidden = p.fee != null;
+    if (p.fee == null) {
+      var row = $("#scen-row"); row.innerHTML = "";
+      TIERS.forEach(function (t) {
+        var rr = P.simulate({ pb: p.pb, pq: p.pq, v: p.v, fee: t, tvl: p.tvl }, d, D);
+        var b = el("button", "chip"); b.type = "button";
+        b.setAttribute("aria-pressed", state.feeOverride != null && Math.abs(state.feeOverride - t) < 1e-12 ? "true" : "false");
+        b.appendChild(el("span", "chip-fee", "Fee " + pct(t)));
+        b.appendChild(el("span", "chip-val " + (rr.netVsHold >= 0 ? "gain-text" : "loss-text"), signed(rr.netVsHold)));
+        b.addEventListener("click", function () { state.feeOverride = t; $("#fee").value = String(Number((t * 100).toFixed(4))); render(); });
+        row.appendChild(b);
+      });
+    }
     var links = $("#pool-links"); links.innerHTML = "";
     [["View on GeckoTerminal", "https://www.geckoterminal.com/solana/pools/" + p.address], ["View on Solscan", "https://solscan.io/account/" + p.address]].forEach(function (l, i) {
       if (i) links.appendChild(document.createTextNode("  ·  "));
@@ -110,23 +132,25 @@
       if (s) rows.push({ i: i, p: p, s: s });
     });
     if (!rows.length) { host.appendChild(el("p", "empty muted", "Not enough pool history for this period yet.")); return; }
-    var mid = median(rows.map(function (r) { return r.s.breakEvenFee; }));
-    host.appendChild(el("p", "rank-stat", "Over the last " + days + " days with " + money(state.amount) + ", the middle pool would have needed fees of at least " + pct(mid) + " on every trade just to match holding."));
+    function winsAt(t) { return rows.filter(function (r) { return r.s.breakEvenFee <= t; }).length; }
+    host.appendChild(el("p", "rank-stat", "If every pool charged 0.25%, fees would have beaten holding in " + winsAt(0.0025) + " of " + rows.length + " pools over the last " + days + " days (with " + money(state.amount) + ")."));
+    host.appendChild(el("p", "rank-note", "At 0.05% it would be " + winsAt(0.0005) + " of " + rows.length + "; at 1%, " + winsAt(0.01) + " of " + rows.length + ". Pairs that move together, like two dollar coins, are the easiest. Volatile pairs are the hardest."));
     rows.sort(function (a, b) { return a.s.breakEvenFee - b.s.breakEvenFee; });
+    var anyFee = rows.some(function (r) { return r.p.fee != null; });
     var cols = el("div", "rank-cols");
     function table(title, list) {
       var wrap = el("div"); wrap.appendChild(el("h3", null, title));
       var sc = el("div", "table-scroll"), t = el("table"), th = el("thead"), hr = el("tr");
-      ["Pool", "Price moves", "Fee needed", "Its fee"].forEach(function (h) { hr.appendChild(el("th", null, h)); });
+      (anyFee ? ["Pool", "Price moves", "Fee needed", "Its fee"] : ["Pool", "Price moves", "Fee needed"]).forEach(function (h) { hr.appendChild(el("th", null, h)); });
       th.appendChild(hr); t.appendChild(th);
       var tb = el("tbody");
       list.forEach(function (r) {
         var tr = el("tr"), td = el("td"), b = el("button", null, r.p.name); b.type = "button";
         b.title = "Try this pool"; b.addEventListener("click", function () { state.idx = r.i; state.query = ""; $("#filter").value = ""; state.feeOverride = null; $("#fee").value = ""; fillSelect(); state.idx = r.i; $("#pool").value = r.i; render(); window.scrollTo({ top: 0, behavior: "smooth" }); });
-        td.appendChild(b); tr.appendChild(td);
+        td.appendChild(b); td.appendChild(el("span", "sub", dexName(r.p.dex) + " \u00b7 " + compact(r.p.tvl))); tr.appendChild(td);
         tr.appendChild(el("td", r.s.priceEffect >= -0.005 ? "" : "loss-text", signed(r.s.priceEffect)));
         tr.appendChild(el("td", null, pct(r.s.breakEvenFee)));
-        tr.appendChild(el("td", "muted", r.p.fee != null ? pct(r.p.fee) : "not published"));
+        if (anyFee) tr.appendChild(el("td", "muted", r.p.fee != null ? pct(r.p.fee) : "not published"));
         tb.appendChild(tr);
       });
       t.appendChild(tb); sc.appendChild(t); wrap.appendChild(sc); return wrap;
@@ -135,8 +159,9 @@
     cols.appendChild(table("Easiest to beat holding", rows.slice(0, n)));
     cols.appendChild(table("Hardest to beat holding", rows.slice(-n).reverse()));
     host.appendChild(cols);
+    if (!anyFee) host.appendChild(el("p", "muted", "CoinGecko does not publish a fee for these pools, so they are compared by the fee they would have needed."));
     var complex = rows.filter(function (r) { return !SIMPLE.test(r.p.dex); }).length;
-    if (complex > rows.length / 2) host.appendChild(el("p", "muted", "Most of these pools let people choose a price range, so treat this table as a rough guide."));
+    if (complex > rows.length / 2) host.appendChild(el("p", "muted", "Most of these pools let people choose a price range. A position spread across all prices usually earns less there, so read these as best cases."));
   }
 
   function init(data) {

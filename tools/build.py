@@ -4,10 +4,11 @@ from pathlib import Path
 DOCS = Path(__file__).resolve().parent.parent / "docs"
 REPO = "https://github.com/amaylvia-gitseries/poolwise"   # change after you create the repo
 
-LOGO = ('<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="2.4"/>'
-        '<path d="M5 17c4-4 7 4 11 0s7 4 11 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>')
-FAVICON = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#10241f"/>'
-           '<path d="M5 18c4-5 7 5 11 0s7 5 11 0" fill="none" stroke="#e8f2ed" stroke-width="3" stroke-linecap="round"/></svg>')
+MARK = ('<rect width="32" height="32" rx="9" fill="#7c4dff"/>'
+        '<circle cx="12.5" cy="16" r="6.3" fill="none" stroke="#fff" stroke-width="2.2"/>'
+        '<circle cx="19.5" cy="16" r="6.3" fill="none" stroke="#fff" stroke-width="2.2" opacity=".7"/>')
+LOGO = f'<svg viewBox="0 0 32 32" aria-hidden="true">{MARK}</svg>'
+FAVICON = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">{MARK}</svg>'
 
 
 def page(title, desc, current, body, scripts=""):
@@ -21,20 +22,22 @@ def page(title, desc, current, body, scripts=""):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <meta name="description" content="{desc}">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0918">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="preload" href="assets/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="site-header band">
+<header class="site-header">
   <div class="wrap bar">
     <a class="brand" href="./">{LOGO}Poolwise</a>
+    <span class="net"><i></i>Solana</span>
     <nav aria-label="Main">
       {nav("./", "Planner", "planner")}
       {nav("how.html", "How it works", "how")}
-      <a href="{REPO}" rel="noopener">GitHub</a>
+      <a class="ext" href="{REPO}" rel="noopener">GitHub</a>
     </nav>
   </div>
 </header>
@@ -59,96 +62,101 @@ def page(title, desc, current, body, scripts=""):
 
 INDEX = """
 <main id="main">
-<div class="band">
-  <div class="wrap top">
+<div class="wrap">
+  <div class="page-head">
     <h1>Would providing liquidity have paid?</h1>
     <p class="lede">Pick a Solana pool and an amount. See what you would have earned in fees, what price moves would have cost you, and how that compares with simply holding.</p>
+  </div>
 
-    <div id="app" hidden>
-      <div class="controls">
+  <div id="nodata" hidden class="card"><p style="margin:0">Pool data could not be loaded. Try refreshing the page.</p></div>
+
+  <div id="app" hidden>
+    <div class="layout">
+      <aside class="card panel" aria-label="Your position">
+        <h2 class="panel-title">Your position</h2>
         <div class="field">
           <label for="filter">Pool</label>
-          <input id="filter" type="search" placeholder="Search, for example SOL or USDC" autocomplete="off" aria-controls="pool">
+          <input id="filter" type="search" placeholder="Search, for example SOL or BTC" autocomplete="off" aria-controls="pool">
           <select id="pool" aria-label="Choose a pool"></select>
         </div>
         <div class="field">
           <label for="amount">Amount to put in</label>
           <div class="money"><span aria-hidden="true">$</span><input id="amount" type="text" inputmode="decimal" value="1000" autocomplete="off" aria-describedby="amount-err"></div>
-          <p id="amount-err" class="muted" role="alert" hidden style="margin:.4rem 0 0">Enter an amount between 10 and 10,000,000.</p>
+          <p id="amount-err" class="hint" role="alert" hidden>Enter an amount between 10 and 10,000,000.</p>
         </div>
         <fieldset class="field">
           <legend>If you had started</legend>
           <div class="seg" id="period" role="radiogroup">
-            <label><input type="radio" name="period" value="7">7 days ago</label>
-            <label><input type="radio" name="period" value="30" checked>30 days ago</label>
-            <label><input type="radio" name="period" value="90">90 days ago</label>
+            <label><input type="radio" name="period" value="7">7 days</label>
+            <label><input type="radio" name="period" value="30" checked>30 days</label>
+            <label><input type="radio" name="period" value="90">90 days</label>
           </div>
         </fieldset>
-      </div>
-      <div class="feefix" id="feefix" hidden>
-        <label for="fee"><strong>Pool fee</strong></label>
-        <input id="fee" type="text" inputmode="decimal" placeholder="e.g. 0.25" aria-describedby="fee-help">
-        <span class="muted" id="fee-help">% of each trade. CoinGecko does not publish this pool&rsquo;s fee. You can find it on the exchange where the pool lives (it is often part of the pool&rsquo;s name, like 0.04%). Type it here to see the full result.</span>
+        <div class="field feefix" id="feefix" hidden>
+          <label for="fee">Pool fee (%)</label>
+          <input id="fee" type="text" inputmode="decimal" placeholder="e.g. 0.25" aria-describedby="fee-help">
+          <p class="hint" id="fee-help">CoinGecko does not publish this pool&rsquo;s fee. Find it on the exchange where the pool lives (often part of the pool&rsquo;s name, like 0.04%), or tap an option in the result.</p>
+        </div>
+      </aside>
+
+      <div class="stack">
+        <section class="card" aria-labelledby="res-h">
+          <h2 id="res-h" class="sr-only">Your result</h2>
+          <div id="too-short" hidden><p style="margin:0">This pool is too new to look back that far. Try a shorter period or another pool.</p></div>
+          <div id="result-body">
+            <p class="kicker" id="rs-kicker">&nbsp;</p>
+            <p class="big" id="rs-big" aria-live="polite">&nbsp;</p>
+            <p class="verdict-text" id="rs-text"></p>
+            <dl class="figs">
+              <div><dt id="f-fees-l">Fees you would have earned</dt><dd id="f-fees">&ndash;</dd></div>
+              <div><dt>Effect of price moves</dt><dd id="f-price">&ndash;</dd></div>
+              <div><dt id="f-lp-l">Your position would be worth</dt><dd id="f-lp">&ndash;</dd></div>
+              <div><dt>Holding would be worth</dt><dd id="f-hold">&ndash;</dd></div>
+            </dl>
+            <p class="muted" id="f-apr-text"></p>
+            <div class="scen" id="fee-scen" hidden>
+              <p class="scen-h">What if the pool fee is&hellip;</p>
+              <p class="hint">Result versus holding at common fee levels. Tap one to use it.</p>
+              <div class="scen-row" id="scen-row" role="group" aria-label="Pool fee options"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" id="chart-card" aria-labelledby="chart-h">
+          <div class="chart-head">
+            <h2 id="chart-h">Value over time</h2>
+            <ul class="legend" aria-label="Chart key">
+              <li><span class="key s1"></span><span id="lg1">In the pool, with fees</span></li>
+              <li><span class="key s2"></span>Just holding the two tokens</li>
+            </ul>
+          </div>
+          <div id="chart"></div>
+          <div class="notes" id="notes"></div>
+          <p class="pool-links" id="pool-links"></p>
+        </section>
       </div>
     </div>
-    <div id="nodata" hidden>
-      <p class="lede">Pool data could not be loaded. Try refreshing the page.</p>
-    </div>
+
+    <section class="card rank" style="margin-top:1rem" aria-labelledby="rank-h">
+      <div class="rank-head">
+        <h2 id="rank-h">How did every pool do?</h2>
+        <p>For each pool: the fee it would have needed to charge on every trade for fees to exactly cancel the cost of price moves. Lower is easier. Same amount and period as above, across the busiest Solana pools. Click a pool name to try it. <span id="asof"></span></p>
+      </div>
+      <div id="rank"></div>
+    </section>
   </div>
 </div>
-
-<section class="section" aria-labelledby="res-h">
-  <div class="wrap">
-    <h2 id="res-h" class="sr-only">Your result</h2>
-    <div id="too-short" hidden><p class="lede" style="margin-top:0">This pool is too new to look back that far. Try a shorter period or another pool.</p></div>
-    <div id="result-body">
-      <div class="result-grid">
-        <div>
-          <p class="kicker" id="rs-kicker">&nbsp;</p>
-          <p class="big" id="rs-big" aria-live="polite">&nbsp;</p>
-          <p class="verdict-text" id="rs-text"></p>
-        </div>
-        <dl class="figs">
-          <div><dd id="f-fees">&ndash;</dd><dt id="f-fees-l">Fees you would have earned</dt></div>
-          <div><dd id="f-price">&ndash;</dd><dt>Effect of price moves</dt></div>
-          <div><dd id="f-lp">&ndash;</dd><dt id="f-lp-l">Your position would be worth</dt></div>
-          <div><dd id="f-hold">&ndash;</dd><dt>Holding would be worth</dt></div>
-        </dl>
-      </div>
-      <p class="muted" id="f-apr-text" style="margin-top:1.25rem"></p>
-
-      <div class="chart-wrap">
-        <ul class="legend" aria-label="Chart key">
-          <li><span class="key s1"></span><span id="lg1">In the pool, with fees</span></li>
-          <li><span class="key s2"></span>Just holding the two tokens</li>
-        </ul>
-        <div id="chart"></div>
-      </div>
-      <div class="notes" id="notes"></div>
-      <p class="pool-links" id="pool-links"></p>
-    </div>
-  </div>
-</section>
-
-<section class="band section" aria-labelledby="rank-h">
-  <div class="wrap">
-    <div class="rank-head">
-      <h2 id="rank-h">How did every pool do?</h2>
-      <p>For each pool: the fee it would have needed to charge on every trade for fees to exactly cancel the cost of price moves. Lower is easier. Same amount and period as above, across the busiest Solana pools. Click a pool name to try it. <span id="asof"></span></p>
-    </div>
-    <div id="rank"></div>
-  </div>
-</section>
 </main>
 """
 
 HOW = """
 <main id="main">
-<div class="band"><div class="wrap top">
+<div class="wrap">
+<div class="page-head">
   <h1>How it works</h1>
   <p class="lede">Poolwise replays the past. It takes a pool&rsquo;s real daily prices and trading volume and works out what your money would have done.</p>
-</div></div>
-<section class="section"><div class="wrap prose">
+</div>
+<div class="prose">
 <h2>The question it answers</h2>
 <p>When you put money into a Solana liquidity pool, you earn a small fee on every trade. But the pool also rebalances your tokens as prices move, and that can leave you with less than if you had just kept the tokens. Poolwise puts the two side by side so you can see which one won, for a pool and period you choose.</p>
 
@@ -177,7 +185,7 @@ HOW = """
 <ul>
 <li><strong>It is an estimate.</strong> It uses daily data, not every trade.</li>
 <li><strong>Pool size is held at today&rsquo;s level.</strong> If a pool was much smaller or larger earlier, real fees would have been higher or lower.</li>
-<li><strong>Most Solana pools let people pick a price range</strong> (concentrated liquidity, as on Orca, Raydium CLMM and Meteora). Those can earn far more fees, or lose far more, than this model shows. Poolwise warns you on every pool except plain ones, and treats the ranking as a rough guide.</li>
+<li><strong>Most Solana pools let people pick a price range</strong> (concentrated liquidity, as on Orca, Raydium CLMM and Meteora). Their fees are shared among money placed near the current price, so a position spread across all prices usually earns less than Poolwise shows. Read the fees on those pools as a best case. Poolwise warns you on every pool except plain ones.</li>
 <li><strong>Past results do not predict the future.</strong> A pool that paid last month may not next month.</li>
 <li><strong>Costs are left out</strong>: network fees, and anything you would pay to get in and out.</li>
 </ul>
@@ -197,7 +205,8 @@ HOW = """
 
 <h2>Data and source</h2>
 <p>Data by <a href="https://www.coingecko.com/en/api" rel="noopener">CoinGecko API</a>. The code is open: <a href="{REPO}" rel="noopener">{REPO}</a>.</p>
-</div></section>
+</div>
+</div>
 </main>
 """
 
