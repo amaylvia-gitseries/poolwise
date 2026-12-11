@@ -13,6 +13,7 @@ import time
 from collections import Counter
 
 from cg import get
+import chain_fees
 
 DAY = 86400
 NET = "/onchain/networks/solana"
@@ -87,6 +88,7 @@ def main():
     ap.add_argument("--min-liquidity", type=float, default=50000)
     ap.add_argument("--min-volume", type=float, default=20000)
     ap.add_argument("--out", default="docs/data/pools.json")
+    ap.add_argument("--skip-chain", action="store_true", help="do not read fees from Solana")
     a = ap.parse_args()
 
     print(f"Listing the top Solana pools by 24h volume (liquidity >= ${a.min_liquidity:,.0f})...")
@@ -153,6 +155,10 @@ def main():
             skipped[type(exc).__name__ + ": " + str(exc)[:60]] += 1
         if i % 10 == 0:
             print(f"  {i}/{len(listed)} pools processed, {len(pools)} kept")
+
+    if not a.skip_chain:
+        print("\nReading pool fees from Solana...")
+        chain_fees.print_report(chain_fees.fill_pools(pools))
 
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     out = {"generated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

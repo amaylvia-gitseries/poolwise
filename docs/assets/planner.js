@@ -100,6 +100,7 @@
     });
 
     if (!hasFee) note("Fees are left out until you enter this pool’s fee.", true);
+    if (p.fee_source === "chain") note("This pool’s fee (" + pct(p.fee) + ") was read directly from its account on Solana (" + (p.fee_via || "pool program") + ")." + (p.fee_via === "Meteora DLMM" ? " It is the base fee. This kind of pool can charge more when prices move fast." : ""));
     if (!SIMPLE.test(p.dex)) note("Most Solana pools let people choose a price range, and this one may work that way. These numbers assume your money is spread across all prices, which usually earns less in such pools, so read the fees as a best case.", true);
     note("This is an estimate from daily data. Fees assume the pool held about " + compact(p.tvl) + ", as it does today. Past results do not predict future ones.");
     var scen = $("#fee-scen"); scen.hidden = p.fee != null;

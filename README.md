@@ -45,9 +45,19 @@ It checks its own work: for every pool it compares the two USD price series agai
 
 ## How Solana is used
 
-Every pool is a real Solana liquidity pool (for example on Raydium, Orca and Meteora). Poolwise reads Solana pool and token data through CoinGecko's onchain API and turns it into the answer a depositor needs. Each result links to the pool's account on Solscan so it can be checked.
+Every pool is a real Solana liquidity pool (for example on Raydium, Orca and Meteora), linked to Solscan and GeckoTerminal.
 
-Poolwise does not send transactions or connect a wallet. It is a planning tool you use before you deposit.
+**Fees are read from the chain.** CoinGecko publishes a trading fee for very few Solana pools, so `chain_fees.py` reads the fee straight from each pool's account on Solana with `getMultipleAccounts`. The owner program decides how the account is read, and the layout comes from each exchange's own source code:
+
+| Program | Where the fee is |
+|---|---|
+| Orca Whirlpool | `fee_rate` (u16) at byte 45, in hundredths of a basis point |
+| Raydium CLMM | the pool points to an `AmmConfig` account (bytes 9..41); `trade_fee_rate` (u32) at byte 47 there |
+| Meteora DLMM | `base_factor` x `bin_step` x 10 x 10^`base_fee_power_factor` / 1e9 (the base fee; the pool can charge more when prices move fast) |
+
+Before a number is trusted the script checks the owner program, the account size and the 8-byte account type tag. If any check fails the fee stays unknown instead of being guessed. `tests/chain_fees_test.py` checks the reader against account bytes laid out the way the exchanges lay them out.
+
+Poolwise does not connect a wallet or send transactions. It is a planning tool you use before you deposit.
 
 ## How the maths works
 
@@ -67,7 +77,7 @@ The tests in `tests/lpmath.test.js` check these against known values (for exampl
 - It is an **estimate from daily data**, not a record of every trade.
 - Fees assume the pool held **about today's size** throughout. A pool that was smaller or larger earlier would have paid more or less.
 - Most of the busiest Solana pools let people choose a price range (concentrated liquidity: Orca Whirlpools, Raydium CLMM, Meteora). Their fees are shared among money placed near the current price, so a position spread across all prices usually earns **less** than this model shows: read the fee numbers there as a best case. Poolwise warns on every pool except plain ones (Raydium standard, PumpSwap).
-- CoinGecko does not publish a fee for most Solana pools. For those, Poolwise shows the **fee needed to match holding** (worked out from the data, no assumptions) and lets you type the real fee in. The ranking uses fee needed, so it covers every pool.
+- CoinGecko does not publish a fee for most Solana pools. Poolwise reads it from the pool's Solana account where it can (Orca Whirlpool, Raydium CLMM, Meteora DLMM). For the rest, it shows the **fee needed to match holding** (worked out from the data, no assumptions) and lets you type the real fee in. The ranking uses fee needed, so it covers every pool.
 - Network fees and the cost of getting in and out are not included.
 - Past results do not predict future results. This is not financial advice.
 
@@ -82,6 +92,7 @@ pip install -r requirements.txt
 
 cp .env.example .env          # then put your key in .env
 python build_pools.py         # builds docs/data/pools.json (about 120 pools, a few minutes)
+python chain_fees.py          # (optional) re-read fees from Solana into the existing pools.json
 python tools/build.py         # writes the HTML pages (already included in the repo)
 
 cd docs && python -m http.server 8000
@@ -90,7 +101,9 @@ cd docs && python -m http.server 8000
 
 Useful options: `python build_pools.py --pools 12` for a quick test run.
 
-Run the maths tests (Node 16 or newer): `node tests/lpmath.test.js`
+Run the tests: `node tests/lpmath.test.js` (Node 16 or newer) and `python tests/chain_fees_test.py`
+
+Optional: set `SOLANA_RPC_URL` in `.env` to a private RPC address if the public one is rate limited.
 
 **Keys.** `.env` is in `.gitignore` and the key is never written to any file the site serves. The optional daily refresh (`.github/workflows/refresh.yml`) reads the key from a repository secret named `COINGECKO_API_KEY`.
 
@@ -99,6 +112,7 @@ Run the maths tests (Node 16 or newer): `node tests/lpmath.test.js`
 ```
 build_pools.py            fetches pools, fees and daily history from CoinGecko -> docs/data/pools.json
 cg.py                     small CoinGecko client (retries, key from .env)
+chain_fees.py             reads pool fees from Solana accounts (Orca, Raydium CLMM, Meteora DLMM)
 tools/build.py            writes docs/index.html and docs/how.html
 docs/                     the static website (served by GitHub Pages)
   assets/lpmath.js        the maths (also used by the tests)

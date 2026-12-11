@@ -201,7 +201,9 @@ HOW = """
 <p>The script saves the result as one file, <code>data/pools.json</code>. The page reads that file and does all the arithmetic in your browser, so there is no server and no API key on the website.</p>
 
 <h2 id="solana">How Solana is used</h2>
-<p>Every pool shown is a real liquidity pool on Solana (for example on Raydium, Orca or Meteora). Poolwise uses Solana pool and token data to answer a question people ask before they deposit: would it have been worth it? Each result links to the pool&rsquo;s account on Solscan so you can check it yourself.</p>
+<p>Every pool shown is a real liquidity pool on Solana (for example on Raydium, Orca or Meteora), linked to Solscan and GeckoTerminal so you can check it yourself.</p>
+<p>CoinGecko does not publish a trading fee for most Solana pools, so Poolwise reads the fee <strong>directly from the pool&rsquo;s account on Solana</strong>. The build script asks a Solana RPC node for the pool accounts (<code>getMultipleAccounts</code>) and reads the fee setting stored in each one: Orca Whirlpools, Raydium CLMM (through the pool&rsquo;s fee-config account) and Meteora DLMM. Before any number is trusted, the script checks the account&rsquo;s owner program, its size and its type tag. If a check fails, the fee is left unknown rather than guessed.</p>
+<p>Poolwise does not connect a wallet or send transactions. It is a planning tool you use before you deposit.</p>
 
 <h2>Data and source</h2>
 <p>Data by <a href="https://www.coingecko.com/en/api" rel="noopener">CoinGecko API</a>. The code is open: <a href="{REPO}" rel="noopener">{REPO}</a>.</p>
