@@ -1,31 +1,51 @@
 # Poolwise
 
-**Would providing liquidity have paid?** Pick a Solana pool and an amount. Poolwise replays the pool's real daily prices and trading volume and shows what you would have earned in fees, what price moves would have cost you, and how that compares with simply holding the two tokens.
+**Before you put money in a Solana liquidity pool, see whether the fees would have beaten just holding.**
 
-Built for the CoinGecko API x Superteam "Long Tail" hackathon, **Trading & Financial Markets** track.
+- **Live app:** https://amaylvia-gitseries.github.io/poolwise/
+- **Demo video:** _add your video link here_
+- **Track:** Trading & Financial Markets (CoinGecko API x Superteam "Long Tail" hackathon)
 
-- Live app: _add your GitHub Pages link here_
-- Demo video: _add your video link here_
+## The story
 
-## The problem and who it is for
+You have $1,000 and you find a Solana liquidity pool with a big yield number next to it. The number is the fees people earn from trading. What it does not show is what happens to your money while you wait.
 
-Anyone thinking about putting money into a Solana liquidity pool is told about the fees they will earn. Few are shown what happens to their tokens when prices move. Pools rebalance your holdings as prices change, and that can leave you with less than if you had just kept the tokens. Whether the fees make up for it depends on the pool.
+A pool keeps its two tokens in balance. When one token's price falls, the pool quietly hands you more of the one that fell. At the end you can have less than if you had just kept your tokens and done nothing. Whether the fees made up for that depends on the pool, and nobody tells you before you deposit.
 
-Poolwise answers one question, in plain language, before you deposit: **for this pool and this amount, would it have been better than holding?**
+So we replayed the last 30 days with real data. Same $1,000, same month, two pools on Orca (data as of 11 December 2026):
 
-It also shows every pool side by side (the busiest Solana pools), so you can see how common it is for fees to beat the cost of price moves.
+| | Holding the two tokens | In the pool, with fees | Versus holding |
+|---|---|---|---|
+| **SOL / USDC** (0.04% fee) | $846 | $912 | **$66 ahead** |
+| **KMNO / USDC** (0.01% fee) | $789 | $768 | **$22 behind** |
 
-## What you see
+In the first, fees of about $80 more than covered a $14 cost from price moves. In the second, price moves cost about $28 and fees brought back only $7. (In both, the token fell, so neither beat the $1,000 you started with. Poolwise shows you that too.)
 
-- A big number: how much ahead of, or behind, holding your money would have ended. (If a pool's fee is not published, it shows what price moves cost you and the fee needed to break even instead, and lets you type the fee in.)
-- Four figures: fees earned, effect of price moves, what the position would be worth, what holding would be worth.
-- A chart of both over time (hover, touch, or use the arrow keys to read each day).
-- Plain warnings when the estimate is weaker: unknown fee, short history, or pools where people choose a price range.
-- A ranking of every pool by the fee it would have needed to match holding, for the same amount and period. Click a pool to try it.
+That is the whole idea. Poolwise lets you try any busy Solana pool, any amount, over 7, 30 or 90 days, and shows the answer in one number.
 
-<!-- Add 2-4 screenshots of the live site here once pools.json is built, for example:
-![Planner](screenshots/planner.png)
--->
+## Who it is for
+
+Anyone deciding whether to put money into a Solana liquidity pool, especially people depositing a few hundred or a few thousand dollars who today only see an advertised yield. It is also for anyone who wants to understand why a pool can lose to simply holding.
+
+## What you get
+
+- One big number: how far ahead of, or behind, holding you would have ended.
+- Fees earned, the effect of price moves, what your position would be worth and what holding would be worth.
+- A chart of both over time (hover, touch, or use the arrow keys).
+- A ranking of every pool by the fee it would have needed to match holding.
+- Plain warnings when an estimate is weaker, such as pools where people choose a price range.
+
+**Is it real?** Yes. Every number comes from real Solana pools and real CoinGecko data, worked out in your browser by open code you can read and run. There is no sample data. It is an estimate, not a forecast, and the limits are listed below.
+
+## Screenshots
+
+![The planner](screenshots/planner.png)
+
+![Value over time, with the fee read from Solana](screenshots/chart.png)
+
+![How every pool did](screenshots/ranking.png)
+
+<img src="screenshots/phone.png" alt="Poolwise on a phone" width="300">
 
 ## How CoinGecko API is used
 
@@ -106,6 +126,14 @@ Run the tests: `node tests/lpmath.test.js` (Node 16 or newer) and `python tests/
 Optional: set `SOLANA_RPC_URL` in `.env` to a private RPC address if the public one is rate limited.
 
 **Keys.** `.env` is in `.gitignore` and the key is never written to any file the site serves. The optional daily refresh (`.github/workflows/refresh.yml`) reads the key from a repository secret named `COINGECKO_API_KEY`.
+
+## Beyond the hackathon
+
+Poolwise is built to keep running, not just to demo:
+
+- **Cheap to run.** It is a static site. The only moving part is one script that refreshes the data on a schedule (a ready-made daily GitHub Actions job is included).
+- **Next steps.** A price-range mode for concentrated pools, which is where most Solana volume is; pool size history instead of today's size; pasting a wallet address to see how your own positions did; more pools and exchanges.
+- **Why the fee reading matters.** Reading fees from the chain means the data is not limited to what any one provider publishes.
 
 ## Project layout
 

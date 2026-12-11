@@ -134,8 +134,15 @@
     });
     if (!rows.length) { host.appendChild(el("p", "empty muted", "Not enough pool history for this period yet.")); return; }
     function winsAt(t) { return rows.filter(function (r) { return r.s.breakEvenFee <= t; }).length; }
-    host.appendChild(el("p", "rank-stat", "If every pool charged 0.25%, fees would have beaten holding in " + winsAt(0.0025) + " of " + rows.length + " pools over the last " + days + " days (with " + money(state.amount) + ")."));
-    host.appendChild(el("p", "rank-note", "At 0.05% it would be " + winsAt(0.0005) + " of " + rows.length + "; at 1%, " + winsAt(0.01) + " of " + rows.length + ". Pairs that move together, like two dollar coins, are the easiest. Volatile pairs are the hardest."));
+    var known = rows.filter(function (r) { return r.p.fee != null; });
+    if (known.length * 2 >= rows.length) {
+      var wins = known.filter(function (r) { return r.p.fee >= r.s.breakEvenFee; }).length;
+      host.appendChild(el("p", "rank-stat", "Using each pool\u2019s real fee, fees would have beaten holding in " + wins + " of " + known.length + " pools over the last " + days + " days (with " + money(state.amount) + ")."));
+      host.appendChild(el("p", "rank-note", "Fee needed is shown for all " + rows.length + " pools; " + (rows.length - known.length) + " have no fee we can read. Pairs that move together, like two dollar coins, are the easiest. Volatile pairs are the hardest."));
+    } else {
+      host.appendChild(el("p", "rank-stat", "If every pool charged 0.25%, fees would have beaten holding in " + winsAt(0.0025) + " of " + rows.length + " pools over the last " + days + " days (with " + money(state.amount) + ")."));
+      host.appendChild(el("p", "rank-note", "At 0.05% it would be " + winsAt(0.0005) + " of " + rows.length + "; at 1%, " + winsAt(0.01) + " of " + rows.length + ". Pairs that move together, like two dollar coins, are the easiest. Volatile pairs are the hardest."));
+    }
     rows.sort(function (a, b) { return a.s.breakEvenFee - b.s.breakEvenFee; });
     var anyFee = rows.some(function (r) { return r.p.fee != null; });
     var cols = el("div", "rank-cols");
