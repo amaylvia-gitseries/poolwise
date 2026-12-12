@@ -1,0 +1,6 @@
+{
+  "name": "poolwise",
+  "private": true,
+  "description": "Would providing liquidity on a Solana pool have paid? Data by CoinGecko API.",
+  "engines": { "node": ">=20" }
+}

@@ -160,6 +160,21 @@ def main():
         print("\nReading pool fees from Solana...")
         chain_fees.print_report(chain_fees.fill_pools(pools))
 
+    # A pool's fee tier does not change, so if Solana could not be read this time, keep what an earlier run read.
+    try:
+        with open(a.out) as f:
+            earlier = {p["address"]: p for p in json.load(f).get("pools", []) if p.get("fee_source") == "chain"}
+    except (OSError, ValueError, KeyError):
+        earlier = {}
+    kept_fees = 0
+    for p in pools:
+        old = earlier.get(p["address"])
+        if p.get("fee") is None and old and old.get("fee"):
+            p["fee"], p["fee_source"], p["fee_via"] = old["fee"], "chain", old.get("fee_via")
+            kept_fees += 1
+    if kept_fees:
+        print(f"Kept {kept_fees} fees read from Solana in an earlier run (could not read them this time).")
+
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     out = {"generated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "network": "solana", "source": "CoinGecko API", "pools": pools}

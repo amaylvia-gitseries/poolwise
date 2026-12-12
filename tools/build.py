@@ -77,6 +77,8 @@ INDEX = """
         <div class="field">
           <label for="filter">Pool</label>
           <input id="filter" type="search" placeholder="Search, for example SOL or BTC" autocomplete="off" aria-controls="pool">
+          <p id="search-msg" class="hint" role="status" hidden></p>
+          <div id="search-results" class="sr-list" hidden></div>
           <select id="pool" aria-label="Choose a pool"></select>
         </div>
         <div class="field">
@@ -104,7 +106,10 @@ INDEX = """
           <h2 id="res-h" class="sr-only">Your result</h2>
           <div id="too-short" hidden><p style="margin:0">This pool is too new to look back that far. Try a shorter period or another pool.</p></div>
           <div id="result-body">
-            <p class="kicker" id="rs-kicker">&nbsp;</p>
+            <div class="rs-top">
+              <p class="kicker" id="rs-kicker">&nbsp;</p>
+              <span class="status" id="live-status" data-state="saved" role="status" hidden><i aria-hidden="true"></i><span></span></span>
+            </div>
             <p class="big" id="rs-big" aria-live="polite">&nbsp;</p>
             <p class="verdict-text" id="rs-text"></p>
             <dl class="figs">
@@ -198,11 +203,12 @@ HOW = """
 <li><code>/onchain/networks/solana/pools/{address}/ohlcv/day</code> for about 100 days of daily prices (both tokens, in US dollars) and daily volume.</li>
 </ul>
 <p>It also checks every pool&rsquo;s prices against CoinGecko&rsquo;s own token-priced series and leaves out any that disagree.</p>
-<p>The script saves the result as one file, <code>data/pools.json</code>. The page reads that file and does all the arithmetic in your browser, so there is no server and no API key on the website.</p>
+<p>The script saves the result as one file, <code>data/pools.json</code>: a saved snapshot of the busiest pools, used for the ranking and as a fallback.</p>
+<p>The live site also has a small server (a Vercel function in the <code>api/</code> folder) that calls the same CoinGecko endpoints on demand. When you pick a pool it is refreshed from CoinGecko, and the search box uses <code>/onchain/search/pools</code> so you can look up <strong>any</strong> Solana pool, not just the saved ones. The CoinGecko API key stays on that server and is never sent to your browser. The arithmetic still runs in your browser. If the live service is unreachable, the page says so and keeps working from the snapshot.</p>
 
 <h2 id="solana">How Solana is used</h2>
 <p>Every pool shown is a real liquidity pool on Solana (for example on Raydium, Orca or Meteora), linked to Solscan and GeckoTerminal so you can check it yourself.</p>
-<p>CoinGecko does not publish a trading fee for most Solana pools, so Poolwise reads the fee <strong>directly from the pool&rsquo;s account on Solana</strong>. The build script asks a Solana RPC node for the pool accounts (<code>getMultipleAccounts</code>) and reads the fee setting stored in each one: Orca Whirlpools, Raydium CLMM (through the pool&rsquo;s fee-config account) and Meteora DLMM. Before any number is trusted, the script checks the account&rsquo;s owner program, its size and its type tag. If a check fails, the fee is left unknown rather than guessed.</p>
+<p>CoinGecko does not publish a trading fee for most Solana pools, so Poolwise reads the fee <strong>directly from the pool&rsquo;s account on Solana</strong>. The build script and the live server ask a Solana RPC node for the pool accounts (<code>getMultipleAccounts</code>) and reads the fee setting stored in each one: Orca Whirlpools, Raydium CLMM (through the pool&rsquo;s fee-config account) and Meteora DLMM. Before any number is trusted, the script checks the account&rsquo;s owner program, its size and its type tag. If a check fails, the fee is left unknown rather than guessed.</p>
 <p>Poolwise does not connect a wallet or send transactions. It is a planning tool you use before you deposit.</p>
 
 <h2>Data and source</h2>
@@ -214,7 +220,7 @@ HOW = """
 
 
 def main():
-    scripts = ('<script src="assets/lpmath.js"></script>\n<script src="assets/linechart.js"></script>\n<script src="assets/planner.js"></script>')
+    scripts = ('<script src="assets/config.js"></script>\n<script src="assets/lpmath.js"></script>\n<script src="assets/linechart.js"></script>\n<script src="assets/planner.js"></script>')
     (DOCS / "index.html").write_text(page(
         "Poolwise: would providing liquidity have paid?",
         "Pick a Solana liquidity pool and an amount. See the fees you would have earned, what price moves would have cost, and how that compares with holding.",

@@ -41,6 +41,8 @@
         <div class="field">
           <label for="filter">Pool</label>
           <input id="filter" type="search" placeholder="Search, for example SOL or BTC" autocomplete="off" aria-controls="pool">
+          <p id="search-msg" class="hint" role="status" hidden></p>
+          <div id="search-results" class="sr-list" hidden></div>
           <select id="pool" aria-label="Choose a pool"></select>
         </div>
         <div class="field">
@@ -68,7 +70,10 @@
           <h2 id="res-h" class="sr-only">Your result</h2>
           <div id="too-short" hidden><p style="margin:0">This pool is too new to look back that far. Try a shorter period or another pool.</p></div>
           <div id="result-body">
-            <p class="kicker" id="rs-kicker">&nbsp;</p>
+            <div class="rs-top">
+              <p class="kicker" id="rs-kicker">&nbsp;</p>
+              <span class="status" id="live-status" data-state="saved" role="status" hidden><i aria-hidden="true"></i><span></span></span>
+            </div>
             <p class="big" id="rs-big" aria-live="polite">&nbsp;</p>
             <p class="verdict-text" id="rs-text"></p>
             <dl class="figs">
@@ -124,6 +129,7 @@
     </div>
   </div>
 </footer>
+<script src="assets/config.js"></script>
 <script src="assets/lpmath.js"></script>
 <script src="assets/linechart.js"></script>
 <script src="assets/planner.js"></script>

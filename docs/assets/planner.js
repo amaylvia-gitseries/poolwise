@@ -5,7 +5,13 @@
   /* Plain constant-product pools. Everything else (price-range pools and other designs) gets a warning. */
   var SIMPLE = /^(raydium|raydium-cp|pumpswap)$/i;
   var TIERS = [0.0001, 0.0005, 0.0025, 0.01];   // common pool fee levels, as fractions
-  var state = { pools: [], idx: 0, amount: 1000, days: 30, want: 30, feeOverride: null, chart: null, query: "" };
+  var state = { pools: [], idx: 0, amount: 1000, days: 30, want: 30, feeOverride: null, chart: null, query: "",
+    asof: null, live: {}, liveAt: {}, liveFail: {}, inflight: {} };
+  /* Live mode: when the site is served with its /api folder (Vercel), pools are refreshed from CoinGecko on demand.
+     Without it (GitHub Pages, a plain file server) everything keeps working from the saved snapshot. */
+  var api = { live: false, base: String(window.POOLWISE_API || "").replace(/\/+$/, "") };
+  var FRESH_MS = 10 * 60 * 1000, RETRY_MS = 60 * 1000;
+  var ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
   function $(s, c) { return (c || document).querySelector(s); }
   function el(n, cls, text) { var e = document.createElement(n); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -23,11 +29,12 @@
   }
   function compact(v) { return v >= 1e9 ? "$" + (v / 1e9).toFixed(1) + "B" : v >= 1e6 ? "$" + (v / 1e6).toFixed(1) + "M" : v >= 1e3 ? "$" + Math.round(v / 1e3) + "K" : "$" + Math.round(v); }
   function dexName(id) { id = String(id || "unknown").replace(/-/g, " "); return id.charAt(0).toUpperCase() + id.slice(1); }
-  function label(p) { return p.name + " · " + dexName(p.dex) + " · " + compact(p.tvl) + " liquidity"; }
+  function label(p) { return p.name + " · " + dexName(p.dex) + " · " + compact(p.tvl) + (p.extra ? " · searched" : ""); }
   function cls(v) { return v >= 0 ? "gain" : "loss"; }
   function median(a) { a = a.slice().sort(function (x, y) { return x - y; }); var m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }
   var INFO = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 9v5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="6.2" r="1" fill="currentColor"/></svg>';
 
+  function cur() { var b = state.pools[state.idx]; return b ? (state.live[b.address] || b) : null; }
   function feeFor(p) { return p.fee != null ? p.fee : state.feeOverride; }
   function sim(p, days) { return P.simulate({ pb: p.pb, pq: p.pq, v: p.v, fee: feeFor(p), tvl: p.tvl }, days, state.amount); }
 
@@ -44,15 +51,17 @@
   }
 
   function syncPeriods() {
-    var p = state.pools[state.idx], avail = p.pb.length - 1;
+    var p = cur(), avail = p.pb.length - 1;
     Array.prototype.forEach.call(document.querySelectorAll("#period input"), function (r) { r.disabled = +r.value > avail; });
     var ok = [state.want, 90, 30, 7].filter(function (d, i) { return i === 0 ? d <= avail : d <= avail && d <= state.want; })[0];
     state.days = ok || 0;
     Array.prototype.forEach.call(document.querySelectorAll("#period input"), function (r) { r.checked = +r.value === state.days; });
   }
 
-  function render() {
-    var p = state.pools[state.idx]; if (!p) return;
+  function render() { renderBody(); maybeRefresh(); setStatus(); }
+
+  function renderBody() {
+    var p = cur(); if (!p) return;
     syncPeriods();
     $("#feefix").hidden = p.fee != null;
     var notes = $("#notes"); notes.innerHTML = "";
@@ -117,7 +126,7 @@
       });
     }
     var links = $("#pool-links"); links.innerHTML = "";
-    [["View on GeckoTerminal", "https://www.geckoterminal.com/solana/pools/" + p.address], ["View on Solscan", "https://solscan.io/account/" + p.address]].forEach(function (l, i) {
+    if (ADDRESS.test(p.address)) [["View on GeckoTerminal", "https://www.geckoterminal.com/solana/pools/" + p.address], ["View on Solscan", "https://solscan.io/account/" + p.address]].forEach(function (l, i) {
       if (i) links.appendChild(document.createTextNode("  ·  "));
       var a = el("a", null, l[0]); a.href = l[1]; a.rel = "noopener"; links.appendChild(a);
     });
@@ -128,7 +137,7 @@
     var host = $("#rank"); host.innerHTML = "";
     var days = state.days || 30, rows = [];
     state.pools.forEach(function (p, i) {
-      if (p.pb.length - 1 < days) return;
+      if (p.extra || p.pb.length - 1 < days) return;
       var s = P.simulate({ pb: p.pb, pq: p.pq, v: p.v, fee: null, tvl: p.tvl }, days, state.amount);
       if (s) rows.push({ i: i, p: p, s: s });
     });
@@ -172,14 +181,110 @@
     if (complex > rows.length / 2) host.appendChild(el("p", "muted", "Most of these pools let people choose a price range. A position spread across all prices usually earns less there, so read these as best cases."));
   }
 
+  /* ---------- live layer ---------- */
+  function apiGet(path, ms) {
+    var ctl = typeof AbortController === "function" ? new AbortController() : null, timer = null;
+    if (ctl) timer = setTimeout(function () { ctl.abort(); }, ms || 20000);
+    return fetch((api.base ? api.base + "/" : "") + path, ctl ? { signal: ctl.signal } : undefined).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (body) {
+        if (!r.ok) throw new Error(body && body.error ? body.error : "The live service had a problem.");
+        return body;
+      });
+    }, function () { throw new Error("Could not reach the live service."); }).then(function (v) { clearTimeout(timer); return v; }, function (e) { clearTimeout(timer); throw e; });
+  }
+  function clock(iso) { var d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }); }
+  function dayText(iso) { var d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); }
+
+  function setStatus() {
+    var node = $("#live-status"); if (!node) return;
+    var b = state.pools[state.idx], addr = b && b.address, st, text;
+    if (!b) { node.hidden = true; return; }
+    if (!api.live) { st = "saved"; text = state.asof ? "Saved data · " + dayText(state.asof) : "Saved data"; }
+    else if (state.inflight[addr]) { st = "loading"; text = "Updating from CoinGecko…"; }
+    else if (state.live[addr]) { st = "live"; text = "Live from CoinGecko · " + clock(state.live[addr].fetched_at); }
+    else if (state.liveFail[addr]) { st = "off"; text = "Live update unavailable · saved data" + (state.asof ? " from " + dayText(state.asof) : ""); }
+    else { st = "loading"; text = "Updating from CoinGecko…"; }
+    node.hidden = false; node.dataset.state = st; node.lastChild.textContent = text;
+  }
+
+  /* Keep what the saved snapshot knew if the live read could not find a fee. */
+  function mergeLive(base, rec) {
+    var out = Object.assign({}, rec);
+    if (out.fee == null && base && base.fee != null) { out.fee = base.fee; out.fee_source = base.fee_source; out.fee_via = base.fee_via; }
+    if (base && base.extra) out.extra = true;
+    return out;
+  }
+
+  function maybeRefresh() {
+    var b = state.pools[state.idx]; if (!api.live || !b) return;
+    var a = b.address, now = Date.now();
+    if (state.inflight[a] || (state.liveAt[a] && now - state.liveAt[a] < FRESH_MS) || (state.liveFail[a] && now - state.liveFail[a] < RETRY_MS)) return;
+    state.inflight[a] = true;
+    apiGet("api/pool?address=" + encodeURIComponent(a) + "&days=100").then(function (rec) {
+      if (!rec || rec.address !== a || !rec.pb || rec.pb.length < 8 || rec.pb.length !== rec.pq.length || rec.pb.length !== rec.v.length) throw new Error("bad answer");
+      state.live[a] = mergeLive(b, rec); state.liveAt[a] = Date.now(); delete state.liveFail[a];
+    }).catch(function () { state.liveFail[a] = Date.now(); })
+      .then(function () { delete state.inflight[a]; var c = state.pools[state.idx]; if (c && c.address === a) render(); else setStatus(); });
+  }
+
+  /* Search any Solana pool through CoinGecko. */
+  var searchTimer = null, searchSeq = 0;
+  function searchMsg(text) { var m = $("#search-msg"); if (m) { m.textContent = text || ""; m.hidden = !text; } }
+  function hideResults() { var box = $("#search-results"); if (box) { box.innerHTML = ""; box.hidden = true; } searchMsg(""); }
+  function runSearch(q) {
+    var seq = ++searchSeq; searchMsg("Searching CoinGecko…");
+    apiGet("api/search?q=" + encodeURIComponent(q), 12000).then(function (d) {
+      if (seq !== searchSeq) return;
+      var list = (d.pools || []).filter(function (x) { return ADDRESS.test(x.address); });
+      var box = $("#search-results"); box.innerHTML = "";
+      if (!list.length) { box.hidden = true; searchMsg("No Solana pools found for “" + q + "”."); return; }
+      searchMsg(""); box.hidden = false;
+      box.appendChild(el("p", "sr-head", "More pools from CoinGecko"));
+      list.forEach(function (x) {
+        var b = el("button", "sr-item"); b.type = "button";
+        b.appendChild(el("span", "sr-name", x.name || "Pool"));
+        b.appendChild(el("span", "sr-sub", dexName(x.dex) + " · " + compact(x.tvl)));
+        b.addEventListener("click", function () { addSearched(x); });
+        box.appendChild(b);
+      });
+    }).catch(function (e) { if (seq === searchSeq) { var box = $("#search-results"); box.hidden = true; searchMsg(e.message); } });
+  }
+  function show(idx) { state.idx = idx; state.feeOverride = null; $("#fee").value = ""; state.query = ""; $("#filter").value = ""; fillSelect(); state.idx = idx; $("#pool").value = idx; hideResults(); render(); }
+  function addSearched(x) {
+    for (var i = 0; i < state.pools.length; i++) if (state.pools[i].address === x.address) { show(i); return; }
+    searchMsg("Loading " + (x.name || "pool") + " from CoinGecko…");
+    apiGet("api/pool?address=" + encodeURIComponent(x.address) + "&days=100", 25000).then(function (rec) {
+      if (!rec || rec.address !== x.address || !rec.pb || rec.pb.length < 8 || rec.pb.length !== rec.pq.length || rec.pb.length !== rec.v.length) throw new Error("CoinGecko sent back something we could not use.");
+      var base = mergeLive(null, rec); base.extra = true;
+      state.pools.push(base); state.live[base.address] = base; state.liveAt[base.address] = Date.now();
+      show(state.pools.length - 1);
+    }).catch(function (e) { searchMsg(e.message); });
+  }
+  function detectLive() {
+    return apiGet("api/health", 6000).then(function (d) { api.live = !!(d && d.ok && d.live); }, function () { api.live = false; })
+      .then(function () {
+        var f = $("#filter");
+        if (api.live) { f.placeholder = "Search any Solana pool"; f.setAttribute("aria-describedby", "search-msg"); }
+        var asof = $("#asof"); if (asof && api.live && state.asof) asof.textContent = "The ranking uses the saved snapshot from " + new Date(state.asof).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) + ". Any pool you pick is refreshed live.";
+        render();
+      });
+  }
+
   function init(data) {
     state.pools = (data.pools || []).filter(function (p) { return p.pb && p.pb.length > 7; });
+    state.asof = data.generated_at || null;
     var asof = $("#asof");
     if (asof && data.generated_at) asof.textContent = "Pool data from " + new Date(data.generated_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) + ".";
     if (!state.pools.length) { $("#app").hidden = true; $("#nodata").hidden = false; return; }
     $("#nodata").hidden = true; $("#app").hidden = false;
     fillSelect(); render();
-    $("#filter").addEventListener("input", function (e) { state.query = e.target.value; fillSelect(); state.feeOverride = null; $("#fee").value = ""; render(); });
+    $("#filter").addEventListener("input", function (e) {
+      state.query = e.target.value; fillSelect(); state.feeOverride = null; $("#fee").value = ""; render();
+      clearTimeout(searchTimer); searchSeq++;
+      var q = e.target.value.trim();
+      if (!api.live || q.length < 2) { hideResults(); return; }
+      searchTimer = setTimeout(function () { runSearch(q); }, 400);
+    });
     $("#pool").addEventListener("change", function (e) { if (e.target.value === "") return; state.idx = +e.target.value; state.feeOverride = null; $("#fee").value = ""; render(); });
     $("#amount").addEventListener("input", function (e) {
       var v = parseFloat(String(e.target.value).replace(/,/g, ""));
@@ -190,6 +295,7 @@
       var v = parseFloat(e.target.value);
       state.feeOverride = isFinite(v) && v > 0 && v < 10 ? v / 100 : null; render();
     });
+    detectLive();
   }
 
   fetch("data/pools.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })

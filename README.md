@@ -33,6 +33,7 @@ Anyone deciding whether to put money into a Solana liquidity pool, especially pe
 - Fees earned, the effect of price moves, what your position would be worth and what holding would be worth.
 - A chart of both over time (hover, touch, or use the arrow keys).
 - A ranking of every pool by the fee it would have needed to match holding.
+- **Live data:** each pool you pick is refreshed from CoinGecko on the spot, and a search box finds **any** Solana pool (by token, pair or pool address).
 - Plain warnings when an estimate is weaker, such as pools where people choose a price range.
 
 **Is it real?** Yes. Every number comes from real Solana pools and real CoinGecko data, worked out in your browser by open code you can read and run. There is no sample data. It is an estimate, not a forecast, and the limits are listed below.
@@ -49,15 +50,21 @@ Anyone deciding whether to put money into a Solana liquidity pool, especially pe
 
 ## How CoinGecko API is used
 
-All numbers come from the CoinGecko API (onchain endpoints, `solana` network). The script `build_pools.py` calls:
+All numbers come from the CoinGecko API (onchain endpoints, `solana` network). Two pieces call it: a data script (`build_pools.py`, the saved snapshot behind the ranking) and a small live server (`api/`, deployed on Vercel). Between them they use:
 
 | Endpoint | Used for |
 |---|---|
 | `/onchain/pools/megafilter` | Find the busiest Solana pools by 24-hour volume, above a minimum size |
 | `/onchain/networks/solana/pools/{address}` | Pool fee, liquidity (size) and trading venue |
 | `/onchain/networks/solana/pools/{address}/ohlcv/day` | About 100 days of daily prices for both tokens in USD, plus daily volume |
+| `/onchain/search/pools` | The live search box: find any Solana pool by token, pair or address |
 
-It writes one file, `docs/data/pools.json`. The website reads that file and does all the maths in the browser (`docs/assets/lpmath.js`). There is no server and no API key on the website.
+**Two ways the data reaches the page:**
+
+1. **Live.** When you pick a pool, the page asks `api/pool`, a small serverless function that calls CoinGecko right then, builds the pool's price history and reads its fee from Solana. Searching calls `api/search`. The CoinGecko key lives only in the server's environment (`COINGECKO_API_KEY`) and is never sent to the browser, written to a file, or shown in an error. Answers are cached for a few minutes so repeat visits do not use up the API quota.
+2. **Saved snapshot.** `build_pools.py` writes `docs/data/pools.json` (about 70 of the busiest pools). It powers the ranking and is the fallback: if the live service is down, the page says so and keeps working from the snapshot. A daily GitHub Actions job refreshes it.
+
+Either way, the maths runs in the browser (`docs/assets/lpmath.js`).
 
 It checks its own work: for every pool it compares the two USD price series against CoinGecko's own token-priced series, and leaves out pools that disagree by 5% or more (and pools with an impossible size).
 
@@ -121,7 +128,9 @@ cd docs && python -m http.server 8000
 
 Useful options: `python build_pools.py --pools 12` for a quick test run.
 
-Run the tests: `node tests/lpmath.test.js` (Node 16 or newer) and `python tests/chain_fees_test.py`
+Run the tests: `node tests/lpmath.test.js`, `node tests/api.test.js` (Node 20 or newer; the live API against fake CoinGecko and Solana answers) and `python tests/chain_fees_test.py`
+
+**Run the live version.** Deploy to [Vercel](https://vercel.com) (free): import the repo, set Framework Preset to *Other*, leave the build command empty, and add the environment variable `COINGECKO_API_KEY` (optional: `SOLANA_RPC_URL`). `vercel.json` already points the output at `docs/`, and everything in `api/` becomes a function. Locally: `npm i -g vercel`, then `vercel dev`. Without the `api/` folder (for example on GitHub Pages) the site still works from the saved snapshot.
 
 Optional: set `SOLANA_RPC_URL` in `.env` to a private RPC address if the public one is rate limited.
 
@@ -131,7 +140,7 @@ Optional: set `SOLANA_RPC_URL` in `.env` to a private RPC address if the public 
 
 Poolwise is built to keep running, not just to demo:
 
-- **Cheap to run.** It is a static site. The only moving part is one script that refreshes the data on a schedule (a ready-made daily GitHub Actions job is included).
+- **Cheap to run.** Three small serverless functions and a static front end, which fit on a free Vercel plan, plus one script that refreshes the saved snapshot daily (a ready-made GitHub Actions job is included). Live answers are cached, so quota use stays low.
 - **Next steps.** A price-range mode for concentrated pools, which is where most Solana volume is; pool size history instead of today's size; pasting a wallet address to see how your own positions did; more pools and exchanges.
 - **Why the fee reading matters.** Reading fees from the chain means the data is not limited to what any one provider publishes.
 
@@ -142,11 +151,15 @@ build_pools.py            fetches pools, fees and daily history from CoinGecko -
 cg.py                     small CoinGecko client (retries, key from .env)
 chain_fees.py             reads pool fees from Solana accounts (Orca, Raydium CLMM, Meteora DLMM)
 tools/build.py            writes docs/index.html and docs/how.html
-docs/                     the static website (served by GitHub Pages)
+api/                      live serverless functions (Vercel): pool, search, health
+  _lib/                   CoinGecko client, Solana fee reader, pool builder
+vercel.json, package.json deploy settings
+docs/                     the website (served by Vercel; also works alone from the snapshot on GitHub Pages)
   assets/lpmath.js        the maths (also used by the tests)
   assets/planner.js       the page logic
   assets/linechart.js     the chart (hover, touch, keyboard)
 tests/lpmath.test.js      maths tests
+tests/api.test.js         live API tests (fake CoinGecko and Solana)
 .github/workflows/        optional daily data refresh
 ```
 
