@@ -3,7 +3,7 @@
 **Before you put money in a Solana liquidity pool, see whether the fees would have beaten just holding.**
 
 - **Live app:** https://poolwise.vercel.app
-- **Demo video:** 
+- **Demo video:** https://youtu.be/8rGHt918R-I?si=obv7vpy16QZdnmgT
 - **Track:** Trading & Financial Markets (CoinGecko API x Superteam "Long Tail" hackathon)
 
 ## The story
