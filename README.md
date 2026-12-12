@@ -164,3 +164,7 @@ tests/api.test.js         live API tests (fake CoinGecko and Solana)
 ```
 
 Data by CoinGecko API.
+
+## Built during the hackathon
+
+Poolwise was built in December 2026 for the CoinGecko API x Superteam Long Tail hackathon, as a new project.
