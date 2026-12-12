@@ -84,7 +84,7 @@ Every pool is a real Solana liquidity pool (for example on Raydium, Orca and Met
 
 Before a number is trusted the script checks the owner program, the account size and the 8-byte account type tag. If any check fails the fee stays unknown instead of being guessed. `tests/chain_fees_test.py` checks the reader against account bytes laid out the way the exchanges lay them out.
 
-Poolwise does not connect a wallet or send transactions. It is a planning tool you use before you deposit.
+Poolwise does not connect a wallet or send transactions. It is a backtester: it replays real market data to show how a position would have performed, so you can test a pool before putting money in.
 
 ## How the maths works
 

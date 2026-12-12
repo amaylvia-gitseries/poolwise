@@ -79,7 +79,7 @@
 <h2 id="solana">How Solana is used</h2>
 <p>Every pool shown is a real liquidity pool on Solana (for example on Raydium, Orca or Meteora), linked to Solscan and GeckoTerminal so you can check it yourself.</p>
 <p>CoinGecko does not publish a trading fee for most Solana pools, so Poolwise reads the fee <strong>directly from the pool&rsquo;s account on Solana</strong>. The build script and the live server ask a Solana RPC node for the pool accounts (<code>getMultipleAccounts</code>) and reads the fee setting stored in each one: Orca Whirlpools, Raydium CLMM (through the pool&rsquo;s fee-config account) and Meteora DLMM. Before any number is trusted, the script checks the account&rsquo;s owner program, its size and its type tag. If a check fails, the fee is left unknown rather than guessed.</p>
-<p>Poolwise does not connect a wallet or send transactions. It is a planning tool you use before you deposit.</p>
+<p>Poolwise does not connect a wallet or send transactions. It is a backtester: it replays real market data to show how a position would have performed, so you can test a pool before putting money in.</p>
 
 <h2>Data and source</h2>
 <p>Data by <a href="https://www.coingecko.com/en/api" rel="noopener">CoinGecko API</a>. The code is open: <a href="https://github.com/amaylvia-gitseries/poolwise" rel="noopener">https://github.com/amaylvia-gitseries/poolwise</a>.</p>
